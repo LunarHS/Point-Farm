@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pointless Clicker</title>
+<style>
+  :root{
+    /* Accent: use shades of #5630c6 throughout */
+    --accent:#5630c6;           /* base */
+    --accent-hi:#7b5df0;        /* lighter */
+    --accent-mid:#6a49e3;       /* mid */
+    --accent-low:#3c1faa;       /* darker */
+    --accent-shadow:#220e6e;    /* deepest */
+
+    --text:#eef0ff;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;background:#0a0c16;color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Inter,Arial,sans-serif;}
+  .page{min-height:100%;display:grid;place-items:center;padding:24px}
+
+  /* Outer frame to center the 500x800 playable area */
+  .frame{display:flex;flex-direction:column;align-items:center;gap:16px}
+
+  /* Playable area */
+  .game{position:relative;width:500px;height:800px;border-radius:18px;overflow:hidden;
+        background-image: var(--bg-img);
+        background-position:center;background-size:cover;background-repeat:no-repeat;
+        box-shadow:0 0 0 2px rgba(123,93,240,.18), 0 0 40px rgba(86,48,198,.22) inset, 0 30px 80px rgba(0,0,0,.55);} 
+  /* Background image source (update to a direct file URL if needed) */
+  .game{ --bg-img:url('https://imgur.com/a/hDaw4Onhttps://imgur.com/a/hDaw4On'); }
+
+  /* Tron-style purple grid + glow overlays */
+  .game::before{content:"";position:absolute;inset:0;background:
+      linear-gradient(rgba(60,31,170,.18), rgba(123,93,240,.14)),
+      radial-gradient(900px 600px at 50% 0%, rgba(86,48,198,.28), transparent 70%),
+      repeating-linear-gradient(0deg, rgba(123,93,240,.12) 0 2px, transparent 2px 38px),
+      repeating-linear-gradient(90deg, rgba(123,93,240,.12) 0 2px, transparent 2px 38px);
+  }
+  .game::after{ /* subtle scanline */
+    content:"";position:absolute;inset:0;background:repeating-linear-gradient( to bottom, rgba(0,0,0,.0) 0 2px, rgba(0,0,0,.08) 2px 3px);
+    pointer-events:none;mix-blend-mode:multiply
+  }
+
+  .ui{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;}
+  header{padding:16px 18px 8px 18px;text-align:center;font-weight:800;letter-spacing:.3px;text-shadow:0 0 12px rgba(123,93,240,.45)}
+  header h1{margin:0;font-size:22px}
+  .stats{display:flex;justify-content:space-between;gap:8px;padding:0 16px 8px 16px;font-size:13px;opacity:.95}
+  .stats .pill{padding:6px 10px;border-radius:999px;background:rgba(123,93,240,.12);box-shadow:inset 0 0 0 1px rgba(123,93,240,.35)}
+
+  .arena{position:relative;flex:1;display:flex;align-items:center;justify-content:center;padding:10px}
+
+  /* VERTICAL CHASE TRACK */
+  .track{position:relative;width:140px;height:560px;border-radius:14px;background:linear-gradient(180deg, rgba(123,93,240,.12), rgba(60,31,170,.16));box-shadow:inset 0 0 0 2px rgba(123,93,240,.35), 0 0 22px rgba(86,48,198,.22);}  
+  .lane{position:absolute;top:10px;bottom:10px;left:50%;width:2px;background:linear-gradient(180deg, rgba(123,93,240,.6), rgba(123,93,240,.15));box-shadow:0 0 8px rgba(123,93,240,.55);transform:translateX(-50%)}
+
+  .block{position:absolute;left:50%;transform:translate(-50%, -50%);padding:12px 14px;border-radius:10px;font-weight:800;white-space:nowrap}
+  .target{top:16px; /* fixed at top */
+    transform:translate(-50%, 0);
+    background:rgba(86,48,198,.28);color:#fff;border:1px solid rgba(86,48,198,.92);
+    text-shadow:0 0 8px rgba(86,48,198,.8),0 0 30px rgba(86,48,198,.6);
+    box-shadow:0 0 18px rgba(86,48,198,.55);
+  }
+  .player{background:rgba(123,93,240,.18);border:1px solid rgba(123,93,240,.85);text-shadow:0 0 10px rgba(123,93,240,.9);box-shadow:0 0 18px rgba(123,93,240,.55)}
+
+  /* Vertical progress bar pinned right in the arena */
+  .progress-rail{position:absolute;right:8px;top:8%;bottom:8%;width:12px;border-radius:999px;background:rgba(123,93,240,.12);box-shadow:inset 0 0 0 1px rgba(123,93,240,.35)}
+  .progress-bar{position:absolute;left:0;right:0;bottom:0;height:0%;border-radius:inherit;background:linear-gradient(180deg, var(--accent-hi), var(--accent));box-shadow:0 0 14px rgba(123,93,240,.55)}
+
+  .controls{padding:10px 16px 16px 16px;display:flex;justify-content:center}
+  .btn3d{cursor:pointer;border:none;padding:16px 28px;font-size:18px;font-weight:800;color:white;letter-spacing:.3px;text-transform:none;border-radius:14px;background:linear-gradient(var(--accent-hi), var(--accent-low));box-shadow:0 14px 0 var(--accent-shadow), 0 22px 24px rgba(0,0,0,.4), inset 0 0 12px rgba(255,255,255,.16);transform:translateY(0);transition:transform .06s ease, box-shadow .06s ease, filter .2s ease; text-shadow:0 1px 0 rgba(0,0,0,.25)}
+  .btn3d:active{transform:translateY(10px);box-shadow:0 4px 0 var(--accent-shadow), 0 10px 16px rgba(0,0,0,.5)}
+  .btn3d:focus{outline:2px solid rgba(123,93,240,.5);outline-offset:4px}
+
+  /* Overlays */
+  .overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(rgba(0,0,0,.4), rgba(0,0,0,.7));backdrop-filter:blur(2px);z-index:5;padding:20px}
+  .overlay.show{display:flex}
+  .card{max-width:440px;background:rgba(10,12,22,.84);border:1px solid rgba(123,93,240,.35);box-shadow:0 0 24px rgba(86,48,198,.28);border-radius:14px;padding:18px 18px 16px 18px;text-align:center}
+  .card h2{margin:0 0 8px 0;font-size:22px}
+  .card p{margin:8px 0 10px 0;line-height:1.4}
+  .card a{color:#cbb8ff;text-decoration:none}
+  .row{display:flex;gap:10px;justify-content:center;margin-top:8px}
+  .btn{cursor:pointer;padding:10px 16px;border-radius:10px;border:1px solid rgba(123,93,240,.55);background:rgba(123,93,240,.12);color:#e8e1ff;font-weight:700}
+  .btn:hover{background:rgba(123,93,240,.2)}
+
+  /* Fireworks canvas */
+  #fwCanvas{position:absolute;inset:0;display:none;z-index:4}
+
+  /* Small helper on very small screens */
+  @media (max-height: 920px){
+    body{padding:10px}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="frame">
+    <div class="game" id="game">
+      <canvas id="fwCanvas" width="500" height="800"></canvas>
+      <div class="ui">
+        <header>
+          <h1>Chase points to earn points</h1>
+        </header>
+        <div class="stats">
+          <div class="pill">Time left: <span id="time">00:30</span></div>
+          <div class="pill">Your points: <span id="score">0</span> / 1,000,000</div>
+        </div>
+        <div class="arena">
+          <div class="track" id="track">
+            <div class="lane"></div>
+            <div class="block player" id="player">YOU</div>
+            <div class="block target" id="target">1,000,000 Points!</div>
+          </div>
+          <div class="progress-rail"><div class="progress-bar" id="bar"></div></div>
+        </div>
+        <div class="controls">
+          <button class="btn3d" id="farmBtn" aria-label="Farm Points Button">Farm Points</button>
+        </div>
+      </div>
+
+      <!-- Win overlay -->
+      <div class="overlay" id="win">
+        <div class="card">
+          <h2>Winner!</h2>
+          <p>Congratulations! You've earned 1 million points! 🎉What can you do with these points, you ask? Absolutely nothing. Points are literally pointless.<br/>
+          So we're changing the way the game is played with the right kind of pointless.<br/>
+          Join our Telegram to find out how: <a href="https://t.me/houdiniswap" target="_blank" rel="noopener">t.me/houdiniswap</a>.</p>
+          <div class="row"><button class="btn" id="playAgain1">Play again</button></div>
+        </div>
+      </div>
+
+      <!-- Lose overlay -->
+      <div class="overlay" id="lose">
+        <div class="card">
+          <h2>Game Over</h2>
+          <p>You didn't catch the points. Don't worry, they were pointless anyway.<br/>
+          We're changing the way the game is played with the right kind of pointless.<br/>
+          Join our Telegram to find out how: <a href="https://t.me/houdiniswap" target="_blank" rel="noopener">t.me/houdiniswap</a>.</p>
+          <div class="row"><button class="btn" id="playAgain2">Try again</button></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  // Game constants
+  const TARGET_POINTS = 1_000_000;
+  const CLICK_POINTS = 5_000; // harder clicking
+  const DURATION_SEC = 30;    // 30-second timer
+
+  // Elements
+  const timeEl = document.getElementById('time');
+  const scoreEl = document.getElementById('score');
+  const barEl = document.getElementById('bar');
+  const farmBtn = document.getElementById('farmBtn');
+  const track = document.getElementById('track');
+  const player = document.getElementById('player');
+  const target = document.getElementById('target');
+  const win = document.getElementById('win');
+  const lose = document.getElementById('lose');
+
+  // Fireworks canvas
+  const fwCanvas = document.getElementById('fwCanvas');
+  const ctx = fwCanvas.getContext('2d');
+
+  let state;
+  function init(){
+    state = {
+      points: 0,
+      elapsed: 0,
+      timerId: null,
+      over: false,
+      started: false
+    };
+    // Reset UI
+    scoreEl.textContent = '0';
+    barEl.style.height = '0%';
+    setTime(DURATION_SEC);
+    positionBlocks(0);
+    hideOverlay();
+    stopFireworks();
+  }
+
+  function setTime(sec){
+    const m = Math.floor(sec/60).toString().padStart(2,'0');
+    const s = Math.floor(sec%60).toString().padStart(2,'0');
+    timeEl.textContent = `${m}:${s}`;
+  }
+
+  function positionBlocks(progress){
+    // Vertical journey: player starts near bottom and moves upward to target at top.
+    const padTop = 20, padBot = 16;
+    const pH = player.offsetHeight || 24;
+    const tH = target.offsetHeight || 24;
+    const trackH = track.clientHeight;
+
+    const startCenter = trackH - padBot - pH/2;          // near bottom
+    const endCenter   = padTop + tH/2 + 4;               // near target top
+    const playerCenter = startCenter - (startCenter - endCenter) * Math.max(0, Math.min(1, progress));
+
+    player.style.top = playerCenter + 'px';
+  }
+
+  function updateProgress(){
+    const progress = Math.min(1, state.points / TARGET_POINTS);
+    barEl.style.height = (progress * 100).toFixed(2) + '%';
+    positionBlocks(progress);
+    scoreEl.textContent = state.points.toLocaleString();
+    // Collision: player's top reaches target's bottom
+    const pRect = player.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    if (pRect.top <= tRect.bottom + 2) {
+      winGame();
+    }
+  }
+
+  function startTimer(){
+    if (state.started) return;
+    state.started = true;
+    const start = performance.now();
+    const tick = (now)=>{
+      if (state.over) return;
+      state.elapsed = (now - start)/1000;
+      const remain = Math.max(0, DURATION_SEC - state.elapsed);
+      setTime(remain);
+      if (remain <= 0){
+        loseGame();
+        return;
+      }
+      state.timerId = requestAnimationFrame(tick);
+    };
+    state.timerId = requestAnimationFrame(tick);
+  }
+
+  function winGame(){
+    if (state.over) return;
+    state.over = true;
+    cancelAnimationFrame(state.timerId);
+    // Ensure progress at max visual
+    barEl.style.height = '100%';
+    startFireworks();
+    showOverlay(win);
+  }
+
+  function loseGame(){
+    if (state.over) return;
+    state.over = true;
+    cancelAnimationFrame(state.timerId);
+    showOverlay(lose);
+  }
+
+  function showOverlay(el){ el.classList.add('show'); }
+  function hideOverlay(){ win.classList.remove('show'); lose.classList.remove('show'); }
+
+  // Button click handler
+  farmBtn.addEventListener('click', ()=>{
+    startTimer();
+    if (state.over) return;
+    state.points += CLICK_POINTS;
+    if (state.points > TARGET_POINTS) state.points = TARGET_POINTS;
+    updateProgress();
+    // tiny bounce effect on player (vertical)
+    player.animate([
+      {transform:'translate(-50%, -50%) scale(1.0)'},
+      {transform:'translate(-50%, -54%) scale(1.06)'},
+      {transform:'translate(-50%, -50%) scale(1.0)'}
+    ],{duration:150, easing:'ease-out'});
+  });
+
+  // Play again
+  document.getElementById('playAgain1').addEventListener('click', init);
+  document.getElementById('playAgain2').addEventListener('click', init);
+
+  // --- Fireworks effect ---
+  let fwRunning=false, particles=[], fwStart=0;
+  function startFireworks(){
+    fwCanvas.style.display='block';
+    particles.length=0; fwRunning=true; fwStart=performance.now();
+    requestAnimationFrame(fwLoop);
+  }
+  function stopFireworks(){
+    fwRunning=false; fwCanvas.style.display='none'; particles.length=0; ctx.clearRect(0,0,fwCanvas.width, fwCanvas.height);
+  }
+  function spawnBurst(){
+    const x = 60 + Math.random()*(fwCanvas.width-120);
+    const y = 120 + Math.random()*(fwCanvas.height-300);
+    const colors = ['#cbb8ff','#b9a1ff','#a88bff','#9676ff','#8360ff']
+    const count = 50 + Math.floor(Math.random()*40);
+    for (let i=0;i<count;i++){
+      const angle = Math.random()*Math.PI*2;
+      const speed = 1 + Math.random()*4.5;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle)*speed,
+        vy: Math.sin(angle)*speed,
+        life: 60 + Math.random()*30,
+        age:0,
+        color: colors[Math.floor(Math.random()*colors.length)]
+      });
+    }
+  }
+  function fwLoop(now){
+    if (!fwRunning) return;
+    const t = now - fwStart;
+    // spawn bursts for first ~3.5s
+    if (t < 3500 && Math.random() < 0.12) spawnBurst();
+
+    const w = fwCanvas.width, h = fwCanvas.height;
+    ctx.clearRect(0,0,w,h);
+    for (let i=particles.length-1;i>=0;i--){
+      const p = particles[i];
+      p.age++;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.02; // gravity
+      const alpha = Math.max(0, 1 - p.age/p.life);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 2, 0, Math.PI*2);
+      ctx.fill();
+      if (p.age > p.life) particles.splice(i,1);
+    }
+    ctx.globalAlpha = 1;
+
+    // stop after 6s
+    if (t > 6000 && particles.length===0){ stopFireworks(); }
+    else { requestAnimationFrame(fwLoop); }
+  }
+
+  // Initialize layout positions once DOM paints
+  window.addEventListener('load', ()=>{
+    init();
+  });
+})();
+</script>
+</body>
+</html>
